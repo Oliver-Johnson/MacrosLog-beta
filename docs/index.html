@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Macrolog — Precision macro tracking as a PWA</title>
+  <meta name="description" content="A precision macro tracker built as a PWA. Fast, private, and yours. Track daily calories and macros with AI-powered meal logging.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%236c63ff'/><text y='22' x='7' font-size='18'>◉</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+
+  <style>
+    /* ── Design tokens ── */
+    :root {
+      --sc-canvas:   #0a0a0e;
+      --sc-surface:  #13131a;
+      --sc-surface2: #1c1c27;
+      --sc-ink:      #f0f0f8;
+      --sc-ink-soft: #8888a8;
+      --sc-accent:   #6c63ff;
+      --sc-accent2:  #9c94ff;
+      --sc-protein:  #4ade80;
+      --sc-carbs:    #facc15;
+      --sc-fat:      #f97316;
+      --sc-kcal:     #e879f9;
+      --sc-border:   rgba(255,255,255,0.08);
+
+      --sc-font-display: 'DM Serif Display', Georgia, serif;
+      --sc-font-text:    'DM Sans', system-ui, sans-serif;
+
+      /* Spacing: 4px base scale */
+      --sc-1:  4px;
+      --sc-2:  8px;
+      --sc-3:  12px;
+      --sc-4:  16px;
+      --sc-5:  20px;
+      --sc-6:  24px;
+      --sc-7:  32px;
+      --sc-8:  40px;
+      --sc-9:  56px;
+      --sc-10: 80px;
+      --sc-11: 120px;
+      --sc-gutter: clamp(24px, 6vw, 80px);
+      --sc-measure: 68ch;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --sc-canvas:   #f8f7f4;
+        --sc-surface:  #eeecea;
+        --sc-surface2: #e4e1dc;
+        --sc-ink:      #0e0e14;
+        --sc-ink-soft: #6666808;
+        --sc-border:   rgba(0,0,0,0.08);
+        --sc-ink-soft: #555570;
+      }
+    }
+
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--sc-font-text);
+      background: var(--sc-canvas);
+      color: var(--sc-ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: var(--sc-accent2);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    a:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+
+    img { display: block; max-width: 100%; }
+
+    /* ── Typography scale ── */
+    .t-display {
+      font-family: var(--sc-font-display);
+      font-size: clamp(2.6rem, 7vw, 5.4rem);
+      line-height: 1.03;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    .t-display-sm {
+      font-family: var(--sc-font-display);
+      font-size: clamp(1.9rem, 4.5vw, 3.2rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    .t-lead {
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      line-height: 1.65;
+      color: var(--sc-ink-soft);
+      max-width: 52ch;
+    }
+    .t-body {
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--sc-ink-soft);
+      max-width: var(--sc-measure);
+    }
+    .t-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--sc-ink-soft);
+    }
+    .t-caption {
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: var(--sc-ink-soft);
+    }
+
+    /* ── Chapter marker ── */
+    .chapter-marker {
+      display: flex;
+      align-items: center;
+      gap: var(--sc-4);
+      margin-bottom: var(--sc-9);
+    }
+    .chapter-marker__text {
+      font-family: var(--sc-font-text);
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--sc-ink-soft);
+      white-space: nowrap;
+    }
+    .chapter-marker__rule {
+      flex: 1;
+      height: 1px;
+      background: var(--sc-border);
+    }
+
+    /* ── Layout utilities ── */
+    .wrap {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding-left: var(--sc-gutter);
+      padding-right: var(--sc-gutter);
+    }
+
+    /* ── Header ── */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10, 10, 14, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--sc-border);
+      padding: var(--sc-4) var(--sc-gutter);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sc-6);
+    }
+
+    @media (prefers-color-scheme: light) {
+      .site-header {
+        background: rgba(248, 247, 244, 0.88);
+      }
+    }
+
+    .site-logo {
+      display: flex;
+      align-items: center;
+      gap: var(--sc-3);
+      text-decoration: none;
+      color: var(--sc-ink);
+    }
+    .site-logo__mark {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .site-logo__name {
+      font-family: var(--sc-font-display);
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: var(--sc-6);
+    }
+    .site-nav__link {
+      font-size: 0.85rem;
+      font-weight: 400;
+      color: var(--sc-ink-soft);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .site-nav__link:hover {
+      color: var(--sc-ink);
+      text-decoration: none;
+    }
+    .site-nav__link:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+    .site-nav__cta {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sc-2);
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--sc-ink);
+      background: var(--sc-accent);
+      padding: 7px 16px;
+      border-radius: 64px;
+      text-decoration: none;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+    .site-nav__cta:hover {
+      opacity: 0.88;
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+    .site-nav__cta:focus-visible {
+      outline: 2px solid var(--sc-accent2);
+      outline-offset: 3px;
+    }
+    .site-nav__cta:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .site-nav__link { display: none; }
+    }
+
+    /* ── Sections: shared ── */
+    section {
+      padding-top: var(--sc-11);
+      padding-bottom: var(--sc-11);
+    }
+
+    /* ── Hero ── */
+    #hero {
+      padding-top: clamp(80px, 14vw, 160px);
+      padding-bottom: clamp(80px, 14vw, 160px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hero__eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sc-2);
+      background: var(--sc-surface);
+      border: 1px solid var(--sc-border);
+      border-radius: 64px;
+      padding: 6px 14px;
+      margin-bottom: var(--sc-7);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--sc-ink-soft);
+    }
+    .hero__eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--sc-protein);
+      flex-shrink: 0;
+    }
+
+    #hero h1 {
+      margin-bottom: var(--sc-6);
+    }
+
+    #hero .t-lead {
+      margin-bottom: var(--sc-8);
+    }
+
+    .hero__actions {
+      display: flex;
+      align-items: center;
+      gap: var(--sc-4);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sc-2);
+      font-family: var(--sc-font-text);
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #fff;
+      background: var(--sc-accent);
+      padding: 13px 28px;
+      border-radius: 64px;
+      text-decoration: none;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 0 0 0 rgba(108, 99, 255, 0);
+    }
+    .btn-primary:hover {
+      opacity: 0.9;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(108, 99, 255, 0.35);
+      text-decoration: none;
+    }
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--sc-accent2);
+      outline-offset: 3px;
+    }
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sc-2);
+      font-family: var(--sc-font-text);
+      font-size: 0.9rem;
+      font-weight: 400;
+      color: var(--sc-ink-soft);
+      text-decoration: none;
+      padding: 13px 4px;
+      transition: color 0.2s;
+    }
+    .btn-ghost:hover {
+      color: var(--sc-ink);
+      text-decoration: none;
+    }
+    .btn-ghost:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+
+    /* Hero scroll animation */
+    .hero__eyebrow {
+      animation: sc-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+    #hero h1 {
+      animation: sc-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    #hero .t-lead {
+      animation: sc-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    .hero__actions {
+      animation: sc-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+
+    @keyframes sc-fade-up {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── What's New ── */
+    #whats-new {
+      background: var(--sc-surface);
+      border-top: 1px solid var(--sc-border);
+      border-bottom: 1px solid var(--sc-border);
+    }
+
+    #whats-new .inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sc-10);
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      #whats-new .inner {
+        grid-template-columns: 1fr;
+        gap: var(--sc-8);
+      }
+      /* In one column the cards scroll under this text: kept sticky it would cover them */
+      #whats-new .whats-new__meta { position: static; }
+    }
+
+    .whats-new__meta {
+      position: sticky;
+      top: 100px;
+    }
+
+    .version-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sc-2);
+      background: var(--sc-surface2);
+      border: 1px solid var(--sc-border);
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--sc-ink-soft);
+      font-family: monospace;
+      margin-bottom: var(--sc-5);
+    }
+
+    .whats-new__meta h2 {
+      margin-bottom: var(--sc-4);
+    }
+
+    .whats-new__meta .t-body {
+      margin-bottom: var(--sc-5);
+    }
+
+    .whats-new__changelog-link {
+      font-size: 0.85rem;
+      color: var(--sc-ink-soft);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.2s;
+    }
+    .whats-new__changelog-link:hover {
+      color: var(--sc-ink);
+      text-decoration: none;
+    }
+    .whats-new__changelog-link:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+
+    /* Wipe reveal card */
+    .wipe-card {
+      background: var(--sc-surface2);
+      border: 1px solid var(--sc-border);
+      border-radius: 16px;
+      padding: var(--sc-8);
+      clip-path: inset(0 100% 0 0 round 16px);
+      transition: none;
+    }
+    .wipe-card + .wipe-card { margin-top: var(--sc-4); }
+    .wipe-card.is-revealed {
+      animation: sc-wipe-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes sc-wipe-in {
+      from { clip-path: inset(0 100% 0 0 round 16px); }
+      to   { clip-path: inset(0 0%   0 0 round 16px); }
+    }
+
+    .wipe-card__icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(108, 99, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: var(--sc-5);
+      color: var(--sc-accent2);
+    }
+
+    .wipe-card h3 {
+      font-family: var(--sc-font-display);
+      font-size: 1.5rem;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      margin-bottom: var(--sc-3);
+    }
+
+    .wipe-card .t-body {
+      margin-bottom: var(--sc-5);
+    }
+
+    .wipe-card__detail {
+      padding-top: var(--sc-5);
+      border-top: 1px solid var(--sc-border);
+    }
+    .wipe-card__detail p {
+      font-size: 0.85rem;
+      color: var(--sc-ink-soft);
+      line-height: 1.6;
+    }
+    .wipe-card__detail strong {
+      color: var(--sc-ink);
+      font-weight: 500;
+    }
+
+    /* ── Features ── */
+    #features {
+      background: var(--sc-canvas);
+    }
+
+    .features-header {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sc-10);
+      align-items: end;
+      margin-bottom: var(--sc-10);
+    }
+
+    @media (max-width: 760px) {
+      .features-header {
+        grid-template-columns: 1fr;
+        gap: var(--sc-6);
+      }
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: var(--sc-4);
+      margin-bottom: var(--sc-10);
+    }
+
+    @media (max-width: 600px) {
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .feature-card {
+      background: var(--sc-surface);
+      border: 1px solid var(--sc-border);
+      border-radius: 12px;
+      padding: var(--sc-6) var(--sc-7);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.2s;
+    }
+    .feature-card.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .feature-card:hover {
+      background: var(--sc-surface2);
+    }
+
+    .feature-card__icon {
+      font-size: 1.25rem;
+      margin-bottom: var(--sc-4);
+      display: block;
+      /* Real SVG icons via inline paths below for non-emoji */
+    }
+
+    .feature-card h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: var(--sc-2);
+      color: var(--sc-ink);
+      line-height: 1.35;
+    }
+
+    .feature-card p {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: var(--sc-ink-soft);
+    }
+
+    .feature-card--dev {
+      border-color: rgba(108,99,255,0.3);
+      background: rgba(108,99,255,0.06);
+    }
+    .feature-card--dev .feature-card__icon { color: var(--sc-accent); }
+    .feature-card__sub {
+      font-size: 0.72rem !important;
+      color: var(--sc-accent) !important;
+      margin-top: 0.5rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+    }
+
+    /* Linked feature cards (tiles that navigate to a subpage) */
+    a.feature-card {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+    }
+    a.feature-card:hover {
+      text-decoration: none;
+      border-color: rgba(108, 99, 255, 0.35);
+      transform: translateY(-3px);
+    }
+    a.feature-card.is-visible:hover {
+      transform: translateY(-3px);
+    }
+    a.feature-card:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 3px;
+    }
+    .feature-card__more {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: var(--sc-4);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--sc-accent2);
+      transition: gap 0.2s ease;
+    }
+    a.feature-card:hover .feature-card__more {
+      gap: 9px;
+    }
+
+    /* Signature move: macro ring */
+    .ring-showcase {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--sc-10);
+      align-items: center;
+      padding: var(--sc-10) var(--sc-10);
+      background: var(--sc-surface);
+      border: 1px solid var(--sc-border);
+      border-radius: 20px;
+      margin-top: var(--sc-4);
+    }
+
+    @media (max-width: 700px) {
+      .ring-showcase {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding: var(--sc-8) var(--sc-6);
+      }
+      .ring-showcase__ring {
+        margin: 0 auto;
+      }
+    }
+
+    .ring-showcase__ring {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      flex-shrink: 0;
+    }
+
+    .ring-showcase__ring svg {
+      width: 200px;
+      height: 200px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-center-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .ring-center-label__value {
+      font-family: var(--sc-font-display);
+      font-size: 1.8rem;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--sc-ink);
+    }
+    .ring-center-label__unit {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--sc-ink-soft);
+      margin-top: 2px;
+    }
+
+    .ring-showcase__info h3 {
+      font-family: var(--sc-font-display);
+      font-size: 1.6rem;
+      letter-spacing: -0.015em;
+      margin-bottom: var(--sc-4);
+      line-height: 1.15;
+    }
+
+    .ring-legend {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sc-3);
+      margin-top: var(--sc-5);
+    }
+
+    .ring-legend__item {
+      display: flex;
+      align-items: center;
+      gap: var(--sc-3);
+    }
+
+    .ring-legend__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ring-legend__label {
+      font-size: 0.82rem;
+      color: var(--sc-ink-soft);
+    }
+
+    .ring-legend__bar-wrap {
+      flex: 1;
+      height: 3px;
+      background: var(--sc-border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .ring-legend__bar {
+      height: 100%;
+      border-radius: 4px;
+      width: 0%;
+      transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ring-legend__bar.is-filled {
+      /* width set by JS per macro */
+    }
+    .ring-legend__value {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--sc-ink);
+      white-space: nowrap;
+    }
+
+    /* ── AI Features ── */
+    #developer {
+      background: var(--sc-surface);
+      border-top: 1px solid var(--sc-border);
+      border-bottom: 1px solid var(--sc-border);
+    }
+
+    .ai-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sc-4);
+    }
+
+    @media (max-width: 640px) {
+      .ai-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ai-card {
+      min-width: 0;
+      background: var(--sc-canvas);
+      border: 1px solid var(--sc-border);
+      border-radius: 12px;
+      padding: var(--sc-7);
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ai-card.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .ai-card--primary {
+      grid-column: span 2;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--sc-6);
+      align-items: start;
+    }
+
+    @media (max-width: 640px) {
+      .ai-card--primary {
+        grid-column: span 1;
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ai-card--primary h3 {
+      font-family: var(--sc-font-display);
+      font-size: 1.35rem;
+      letter-spacing: -0.01em;
+    }
+
+    .ai-card h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: var(--sc-3);
+      color: var(--sc-ink);
+      line-height: 1.35;
+    }
+
+    .ai-card p {
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: var(--sc-ink-soft);
+    }
+
+    .ai-card__eyebrow {
+      margin-bottom: var(--sc-4);
+    }
+
+    .ai-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--sc-accent2);
+      background: rgba(108, 99, 255, 0.1);
+      border: 1px solid rgba(108, 99, 255, 0.2);
+      border-radius: 4px;
+      padding: 3px 8px;
+    }
+
+    .ai-card--setup {
+      background: var(--sc-surface2);
+    }
+
+    .ai-setup-steps {
+      list-style: none;
+      counter-reset: step-counter;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sc-3);
+      margin-top: var(--sc-3);
+    }
+    .ai-setup-steps li {
+      counter-increment: step-counter;
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      gap: var(--sc-3);
+      font-size: 0.85rem;
+      color: var(--sc-ink-soft);
+      line-height: 1.5;
+      align-items: start;
+    }
+    .ai-setup-steps li::before {
+      content: counter(step-counter);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--sc-accent2);
+      background: rgba(108, 99, 255, 0.12);
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+    .ai-setup-steps strong {
+      color: var(--sc-ink);
+      font-weight: 500;
+    }
+
+    /* ── How to Use ── */
+    #how-to-use {
+      background: var(--sc-surface);
+      border-top: 1px solid var(--sc-border);
+      border-bottom: 1px solid var(--sc-border);
+    }
+
+    #how-to-use .inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sc-10);
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      #how-to-use .inner {
+        grid-template-columns: 1fr;
+        gap: var(--sc-7);
+      }
+    }
+
+    .how-header {
+      /* previously sticky — removed to prevent z-index overlap with steps */
+    }
+
+    .how-header h2 {
+      margin-bottom: var(--sc-4);
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sc-2);
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      gap: var(--sc-5);
+      padding: var(--sc-6) 0;
+      border-bottom: 1px solid var(--sc-border);
+      opacity: 0;
+      transform: translateX(-12px);
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .step:last-child {
+      border-bottom: none;
+    }
+    .step.is-visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .step__num {
+      font-family: var(--sc-font-display);
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--sc-border);
+      color: rgba(255,255,255,0.1);
+      font-style: italic;
+      padding-top: 3px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      .step__num {
+        color: rgba(0,0,0,0.1);
+      }
+    }
+
+    .step__content h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--sc-ink);
+      margin-bottom: var(--sc-2);
+      line-height: 1.35;
+    }
+
+    .step__content p {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: var(--sc-ink-soft);
+    }
+
+    .step__content a {
+      color: var(--sc-accent2);
+    }
+
+    /* ── Open / CTA ── */
+    #open {
+      background: var(--sc-canvas);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #open .t-lead {
+      margin: var(--sc-5) auto var(--sc-8);
+    }
+
+    .cta-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--sc-4);
+    }
+
+    .cta-beta {
+      font-size: 0.82rem;
+      color: var(--sc-ink-soft);
+    }
+    .cta-beta a {
+      color: var(--sc-ink-soft);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .cta-beta a:hover {
+      color: var(--sc-ink);
+    }
+    .cta-beta a:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    /* CTA section entrance animations */
+    #open h2 {
+      animation: sc-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    #open .t-lead {
+      animation: sc-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+    .cta-group {
+      animation: sc-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--sc-border);
+      padding: var(--sc-8) var(--sc-gutter);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sc-4);
+    }
+
+    .footer__links {
+      display: flex;
+      align-items: center;
+      gap: var(--sc-5);
+      flex-wrap: wrap;
+    }
+
+    .footer__links a {
+      font-size: 0.82rem;
+      color: var(--sc-ink-soft);
+      text-decoration: none;
+    }
+    .footer__links a:hover {
+      color: var(--sc-ink);
+    }
+    .footer__links a:focus-visible {
+      outline: 2px solid var(--sc-accent);
+      outline-offset: 3px;
+      border-radius: 2px;
+    }
+
+    .footer__copy {
+      font-size: 0.78rem;
+      color: var(--sc-ink-soft);
+    }
+
+    .footer__sep {
+      color: var(--sc-border);
+    }
+
+    /* ── Code blocks ── */
+    pre {
+      white-space: pre;
+      overflow-x: auto;
+      word-break: normal;
+      word-wrap: normal;
+      max-width: 100%;
+      box-sizing: border-box;
+      background: rgba(108,99,255,0.08);
+      border: 1px solid rgba(108,99,255,0.18);
+      border-radius: 6px;
+      padding: var(--sc-3) var(--sc-4);
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: var(--sc-ink);
+      margin-top: var(--sc-3);
+    }
+    pre code {
+      white-space: pre;
+      word-break: normal;
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    .dev-step {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: var(--sc-4);
+      align-items: start;
+      padding: var(--sc-5) 0;
+      border-bottom: 1px solid var(--sc-border);
+    }
+    .dev-step:last-child { border-bottom: none; }
+    .dev-step__num {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--sc-accent2);
+      background: rgba(108,99,255,0.12);
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .dev-step__body { display: block; min-width: 0; overflow: hidden; }
+    .dev-step__body p {
+      margin-bottom: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--sc-ink-soft);
+      line-height: 1.5;
+    }
+    .dev-step__body strong { color: var(--sc-ink); font-weight: 500; }
+
+    /* Copy button */
+    .code-wrap { position: relative; }
+    .code-wrap pre { margin-top: var(--sc-3); overflow-x: auto; max-width: 100%; }
+    .copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 8px;
+      font-size: 0.7rem;
+      font-family: var(--sc-font-text);
+      font-weight: 500;
+      background: rgba(108,99,255,0.2);
+      border: 1px solid rgba(108,99,255,0.3);
+      border-radius: 4px;
+      color: var(--sc-accent2);
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+      user-select: none;
+    }
+    .copy-btn.copied { background: rgba(74,222,128,0.2); border-color: rgba(74,222,128,0.3); color: #4ade80; }
+    @media (hover: hover) {
+      .copy-btn { opacity: 0; }
+      .code-wrap:hover .copy-btn { opacity: 1; }
+    }
+
+    /* ── Reduced motion ── */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+      .feature-card,
+      .step,
+      .wipe-card {
+        opacity: 1 !important;
+        transform: none !important;
+        clip-path: none !important;
+      }
+    }
+
+    /* ── SVG ring arc base styles ── */
+    .ring-arc {
+      fill: none;
+      stroke-linecap: round;
+      stroke-width: 18;
+      transition: stroke-dashoffset 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ring-track {
+      fill: none;
+      stroke: var(--sc-border);
+      stroke-width: 18;
+    }
+  </style>
+  <!-- With JavaScript off, show what the scroll animations would otherwise keep hidden -->
+  <noscript><style>.wipe-card, .feature-card, .ai-card, .step { opacity: 1 !important; transform: none !important; clip-path: none !important; }</style></noscript>
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <header class="site-header" role="banner">
+    <a class="site-logo" href="https://macroslog.co.uk/" aria-label="Macrolog home">
+      <svg class="site-logo__mark" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="30" height="30" rx="7" fill="#6c63ff"/>
+        <circle cx="15" cy="15" r="8" fill="none" stroke="#fff" stroke-width="2" opacity="0.3"/>
+        <path d="M15 7 A8 8 0 0 1 21.93 19" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M21.93 19 A8 8 0 0 1 10.5 22.4" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M10.5 22.4 A8 8 0 0 1 15 7" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="15" cy="15" r="5" fill="#6c63ff"/>
+      </svg>
+      <span class="site-logo__name">Macrolog</span>
+    </a>
+
+    <nav class="site-nav" role="navigation" aria-label="Main">
+      <a class="site-nav__link" href="#whats-new">What's New</a>
+      <a class="site-nav__link" href="#features">Features</a>
+      <a class="site-nav__link" href="#how-to-use">How to Use</a>
+      <a class="site-nav__link" href="#developer">Developer</a>
+      <a class="site-nav__cta" href="https://macroslog.co.uk/" aria-label="Open the Macrolog app">Open App &rarr;</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- ── 1. HERO ── -->
+    <section id="hero" aria-labelledby="hero-heading">
+      <div class="wrap">
+        <div class="hero__eyebrow" aria-hidden="true">
+          <span class="hero__eyebrow-dot"></span>
+          Nutrition PWA
+        </div>
+
+        <h1 id="hero-heading" class="t-display">
+          Track your macros.<br>Know your body.
+        </h1>
+
+        <p class="t-lead">
+          A precision macro tracker built as a PWA: fast, private, and yours.
+        </p>
+
+        <div class="hero__actions">
+          <a class="btn-primary" href="https://macroslog.co.uk/">
+            Open Macrolog &rarr;
+          </a>
+          <a class="btn-ghost" href="#features">
+            See what it does
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 2. WHAT'S NEW ── -->
+    <section id="whats-new" aria-labelledby="whats-new-heading">
+      <div class="wrap">
+        <div class="chapter-marker" aria-hidden="true">
+          <span class="chapter-marker__text">01 — What's New</span>
+          <span class="chapter-marker__rule"></span>
+        </div>
+
+        <div class="inner">
+          <div class="whats-new__meta">
+            <div class="version-badge">Beta &middot; 2 Dec 2026</div>
+
+            <h2 id="whats-new-heading" class="t-display-sm">
+              The latest update.
+            </h2>
+
+            <p class="t-body">
+              Every release is driven by real use. The beta now has two-way sync that is safe when the server's data is lost or restored, barcodes read from photos and screenshots, a layout for laptops and desktops and a choice of visual styles. It also fixes recipes, Trends, custom foods, chart dates and the first-run tour, helps new users set their own targets, and no longer promises wearable sync. Each card below says what changed.
+            </p>
+
+            <a class="whats-new__changelog-link" href="changelog.html">
+              Full changelog &rarr;
+            </a>
+          </div>
+
+          <div>
+            <article class="wipe-card" aria-label="Fixed: Visual styles on the beta">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 3v18M12 3a9 9 0 0 1 0 18"/>
+                </svg>
+              </div>
+
+              <h3>Beta styles: easier to read, no Google Fonts</h3>
+
+              <p class="t-body">
+                On the beta, the Gradient style keeps its bottom nav on screen in a phone browser, Retro with the Light theme is readable again, and buttons and captions are easier to read in every style.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  Bold, Zen and Gradient now carry their fonts with the app instead of fetching them from Google, so the first screen no longer waits for a font server and a style you have used online keeps its font offline. Bold also fits 320px phones.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="Fixed: Recipes, barcodes and Trends on the beta">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 5h16v14H4z"/>
+                  <path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>
+                </svg>
+              </div>
+
+              <h3>Beta: safer recipe drafts, smarter barcode photos</h3>
+
+              <p class="t-body">
+                On the beta, a recipe draft you reopen now saves itself as you go and keeps its pan weights, Save Recipe is always there and says what is missing, and a finished recipe can no longer become a draft or be deleted by the draft bin.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  A photo with a QR code beside the barcode now uses the barcode, and a photo with no readable barcode no longer holds up the page. Barcode numbers can be typed with spaces, pasting copied text works again, and Trends no longer shows a dip every morning while today is still being logged.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="Fixed: Two-way sync never deletes by accident">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/>
+                  <path d="M18 2v4h-4M6 22v-4h4"/>
+                </svg>
+              </div>
+
+              <h3>Two-way sync keeps your log safe</h3>
+
+              <p class="t-body">
+                On the beta, two-way sync now only removes something from your other devices when you delete it. If your sync server's data is lost or restored from an older backup, or you import a backup, your devices merge their records back in and delete nothing.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  Anything that goes missing on one device without being deleted comes back from your sync server. If a sync would remove records that no delete button removed, it pauses and lists them, and you can keep this device's data and upload it, delete them, or decide later. When sync fails, the Sync button on Today says so. The sync server also keeps recent copies of your data so a mistake can be undone. It now needs an API key: if you run your own, start it with a key and enter the same key under Settings → Sync Server on each device.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="Removed: Wearable sync note">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="6" y="6" width="12" height="12" rx="3"/>
+                  <path d="M9 6V2h6v4M9 18v4h6v-4"/>
+                </svg>
+              </div>
+
+              <h3>No wearable sync</h3>
+
+              <p class="t-body">
+                The Exercise card no longer says syncing with Garmin and Apple Health is coming soon. Macrolog runs in your browser, and Apple Health and Health Connect only share data with apps installed from an app store, so it isn't planned.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  Logging exercise works as before: tap + Add on the Exercise card and enter the activity and the calories it burned.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="New: Barcode from a photo">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <path d="M7 7v10M10 7v10M14 7v10M17 7v10"/>
+                </svg>
+              </div>
+
+              <h3>Scan a barcode without a camera</h3>
+
+              <p class="t-body">
+                Tap <strong>Barcode from Image</strong> on the Scan tab and pick a photo or screenshot, and Macrolog reads the barcode and looks the product up. On a computer you can also drag a photo onto Log Food or paste a screenshot.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  It works in a recipe's Scan ingredient dialog too. If a photo won't read, type the number printed under the barcode into Search and the product comes up first.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="New: Desktop layout">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2"/>
+                  <path d="M8 21h8M12 17v4"/>
+                </svg>
+              </div>
+
+              <h3>A layout for bigger screens</h3>
+
+              <p class="t-body">
+                On a laptop or desktop the navigation moves to a sidebar and Today splits into two columns, so your rings, meals and food log sit next to water, exercise, notes and weight. Log Food, Settings and Fasting use the width too.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  Log Food opens on Search, with your frequent foods beside the results, and the Manual and Quick fields run in two columns. Settings puts your targets and saved foods beside appearance and data, and Fasting shows the timer beside your protocol. The Trends and Macro History charts get more room, and sheets open as centred dialogs. Tablets get the phone layout, centred on the screen. Phones are unchanged.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="New: Enter adds recipe ingredients">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/>
+                  <path d="M17 10v3H8M10 11l-2 2 2 2"/>
+                </svg>
+              </div>
+
+              <h3>Enter adds the ingredient</h3>
+
+              <p class="t-body">
+                When you build a recipe, type the weight and press Enter to add the food, instead of reaching for the Add to Recipe button.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  It works for manual ingredients too. On a computer the cursor is already in the search box and the weight field, so a whole ingredient can be added from the keyboard.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="Fix: Custom foods list">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+                  <path d="M12 6v6l4 2"/>
+                </svg>
+              </div>
+
+              <h3>Your custom foods stay your own</h3>
+
+              <p class="t-body">
+                New installs no longer start with a set of pre-filled custom foods, and any food you delete from your list now stays deleted.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  If your list already has these foods, they stay where they are. Delete any you don't use and they won't come back.
+                </p>
+              </div>
+            </article>
+
+            <article class="wipe-card" aria-label="Fix: Chart labels and tour">
+              <div class="wipe-card__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+              </div>
+
+              <h3>Readable chart dates</h3>
+
+              <p class="t-body">
+                The dates along the bottom of the Trends and Macro History charts were cut off. They now show in full, and the kg and kcal labels no longer overlap the axis numbers.
+              </p>
+
+              <div class="wipe-card__detail">
+                <p>
+                  New users now get the targets wizard once, after the tour, after skipping it or the next time the app opens, instead of starting on the default 2,500 kcal. Also: the History calendar's "Jump to Today" button is no longer hidden behind the bottom navigation, the Additional Nutrients section now collapses when tapped, the first-run tour no longer points at hidden parts of the screen, and on tablets the Ko-fi card no longer sits behind the navigation.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 3. FEATURES ── -->
+    <section id="features" aria-labelledby="features-heading">
+      <div class="wrap">
+        <div class="chapter-marker" aria-hidden="true">
+          <span class="chapter-marker__text">02 — Features</span>
+          <span class="chapter-marker__rule"></span>
+        </div>
+
+        <div class="features-header">
+          <h2 id="features-heading" class="t-display-sm">
+            Everything you need to stay on track.
+          </h2>
+          <p class="t-body">
+            Built for daily use. No subscription, no account required. Your food log stays on your device, or on your own devices and sync server if you set one up. Food searches are sent to Open Food Facts and USDA FoodData Central, and barcode lookups to Open Food Facts.
+          </p>
+        </div>
+
+        <div class="features-grid" id="features-grid">
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 6v6l4 2"/>
+              </svg>
+            </span>
+            <h3>Daily calorie and macro tracking</h3>
+            <p>Log meals and track kcal, protein, carbs, fat, fibre, and sugar against your daily targets.</p>
+          </article>
+
+          <a class="feature-card" href="barcode-scanner.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <path d="M9 9h.01M9 12h.01M9 15h.01M13 9h3M13 12h3M13 15h3"/>
+              </svg>
+            </span>
+            <h3>Barcode scanner</h3>
+            <p>Scan any food barcode with your camera, or from a photo or screenshot, to pull up nutrition data instantly — no manual entry needed.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <a class="feature-card" href="nutrition-label.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <path d="M3 9h18M9 21V9"/>
+              </svg>
+            </span>
+            <h3>Nutrition label parser</h3>
+            <p>Point the camera at any nutrition label to read off the values automatically.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <a class="feature-card" href="recipes.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10"/>
+                <path d="M8 12s1.5 2 4 2 4-2 4-2"/>
+                <path d="M9 9h.01M15 9h.01"/>
+                <path d="M18 2l4 4-8 8h-4v-4z"/>
+              </svg>
+            </span>
+            <h3>Recipes</h3>
+            <p>Build and save multi-ingredient recipes; log them as a single entry.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <a class="feature-card" href="custom-foods.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/>
+              </svg>
+            </span>
+            <h3>Custom foods</h3>
+            <p>Save your own foods with custom macros for quick relogging.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <a class="feature-card" href="trends.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+              </svg>
+            </span>
+            <h3>Graphs and trends</h3>
+            <p>Weekly and monthly charts for all macros, body weight, and calorie balance over time.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <a class="feature-card" href="appearance.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+              </svg>
+            </span>
+            <h3>Appearance</h3>
+            <p>Light, dark, and auto modes. New visual themes launching via the beta channel.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <a class="feature-card" href="install.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a5 5 0 0 1 5 5v3H7V7a5 5 0 0 1 5-5z"/>
+                <rect x="3" y="10" width="18" height="12" rx="2"/>
+              </svg>
+            </span>
+            <h3>Installable PWA</h3>
+            <p>Installs directly from the browser on any device — no app store required, works offline.</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+
+          <article class="feature-card">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </span>
+            <h3>Private by default</h3>
+            <p>Your food log stays on your device, or on your own devices and sync server if you set one up. No account required, no tracking. Food searches are sent to Open Food Facts and USDA, and barcode lookups to Open Food Facts.</p>
+          </article>
+
+          <a class="feature-card feature-card--dev" href="developer.html">
+            <span class="feature-card__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+              </svg>
+            </span>
+            <h3>Developer options</h3>
+            <p>Self-hosted sync server and AI-powered meal analysis.</p>
+            <p class="feature-card__sub">Requires API key or self-hosted server</p>
+            <span class="feature-card__more" aria-hidden="true">View details &rarr;</span>
+          </a>
+        </div>
+
+        <!-- Signature move: macro ring -->
+        <div class="ring-showcase" id="ring-showcase" aria-label="Today's macros ring preview">
+          <div class="ring-showcase__ring">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <!-- Tracks (background) -->
+              <circle class="ring-track" cx="100" cy="100" r="82"/>
+
+              <!--
+                Circumference of r=82: 2*pi*82 = 515.2
+                Protein (35%):  515.2 * 0.35 = 180.3  starts at 0
+                Carbs   (45%):  515.2 * 0.45 = 231.8  starts after protein + gap
+                Fat     (20%):  515.2 * 0.20 = 103.0  starts after carbs + gap
+
+                Gap between segments: 8 units
+                Total arc: 515.2 - 3 gaps = 515.2 - 24 = 491.2
+
+                Protein: 491.2 * 0.35 = 171.9
+                Carbs:   491.2 * 0.45 = 221.0
+                Fat:     491.2 * 0.20 = 98.2
+
+                stroke-dasharray = [segment, circumference - segment]
+                stroke-dashoffset starts at circumference (hidden), animates to offset
+
+                Offsets (clockwise from top = rotation -90deg already applied):
+                Protein start: 0, so offset = 0
+                Carbs start: 171.9 + 8 = 179.9, so offset = -(circumference - 179.9) => dashoffset = circumference - 179.9 = 335.3
+                  Actually: to position a segment, dashoffset = -(start)
+                  stroke-dasharray = [length gap rest]
+                  Simpler: each arc uses dasharray = [length, 515.2] and dashoffset = -start
+              -->
+
+              <!-- Protein arc (green) -->
+              <circle class="ring-arc" id="arc-protein" cx="100" cy="100" r="82"
+                stroke="var(--sc-protein)"
+                stroke-dasharray="171.9 515.2"
+                stroke-dashoffset="515.2"/>
+
+              <!-- Carbs arc (yellow) -->
+              <circle class="ring-arc" id="arc-carbs" cx="100" cy="100" r="82"
+                stroke="var(--sc-carbs)"
+                stroke-dasharray="221.0 515.2"
+                stroke-dashoffset="335.3"/>
+
+              <!-- Fat arc (orange) -->
+              <circle class="ring-arc" id="arc-fat" cx="100" cy="100" r="82"
+                stroke="var(--sc-fat)"
+                stroke-dasharray="98.2 515.2"
+                stroke-dashoffset="114.3"/>
+            </svg>
+
+            <div class="ring-center-label" aria-hidden="true">
+              <span class="ring-center-label__value" id="ring-kcal">0</span>
+              <span class="ring-center-label__unit">kcal</span>
+            </div>
+          </div>
+
+          <div class="ring-showcase__info">
+            <h3>Today's Macros</h3>
+            <p class="t-body">
+              The ring at the heart of the app. Each segment fills as you log meals throughout the day, giving you an immediate read on where you stand.
+            </p>
+
+            <div class="ring-legend" role="list">
+              <div class="ring-legend__item" role="listitem">
+                <div class="ring-legend__dot" style="background:var(--sc-protein)"></div>
+                <span class="ring-legend__label">Protein</span>
+                <div class="ring-legend__bar-wrap">
+                  <div class="ring-legend__bar" id="bar-protein" style="background:var(--sc-protein)"></div>
+                </div>
+                <span class="ring-legend__value" id="val-protein">0g</span>
+              </div>
+
+              <div class="ring-legend__item" role="listitem">
+                <div class="ring-legend__dot" style="background:var(--sc-carbs)"></div>
+                <span class="ring-legend__label">Carbs</span>
+                <div class="ring-legend__bar-wrap">
+                  <div class="ring-legend__bar" id="bar-carbs" style="background:var(--sc-carbs)"></div>
+                </div>
+                <span class="ring-legend__value" id="val-carbs">0g</span>
+              </div>
+
+              <div class="ring-legend__item" role="listitem">
+                <div class="ring-legend__dot" style="background:var(--sc-fat)"></div>
+                <span class="ring-legend__label">Fat</span>
+                <div class="ring-legend__bar-wrap">
+                  <div class="ring-legend__bar" id="bar-fat" style="background:var(--sc-fat)"></div>
+                </div>
+                <span class="ring-legend__value" id="val-fat">0g</span>
+              </div>
+
+              <div class="ring-legend__item" role="listitem">
+                <div class="ring-legend__dot" style="background:var(--sc-kcal)"></div>
+                <span class="ring-legend__label">Calories</span>
+                <div class="ring-legend__bar-wrap">
+                  <div class="ring-legend__bar" id="bar-kcal" style="background:var(--sc-kcal)"></div>
+                </div>
+                <span class="ring-legend__value" id="val-kcal">0 kcal</span>
+              </div>
+            </div>
+
+            <p class="t-caption" style="margin-top: var(--sc-5);">
+              Example values: 165g protein, 230g carbs, 72g fat (2,211 kcal). Targets set by you in Settings.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 4. HOW TO USE ── -->
+    <section id="how-to-use" aria-labelledby="how-heading">
+      <div class="wrap">
+        <div class="chapter-marker" aria-hidden="true">
+          <span class="chapter-marker__text">03 — How to Use</span>
+          <span class="chapter-marker__rule"></span>
+        </div>
+
+        <div class="inner">
+          <div class="how-header">
+            <h2 id="how-heading" class="t-display-sm">
+              Up and running in minutes.
+            </h2>
+            <p class="t-body">
+              Five steps from install to your first logged meal.
+            </p>
+          </div>
+
+          <ol class="steps" id="steps-list" aria-label="How to get started">
+            <li class="step">
+              <span class="step__num" aria-hidden="true">1</span>
+              <div class="step__content">
+                <h3>Install as a PWA</h3>
+                <p>Open <a href="https://macroslog.co.uk/">macroslog.co.uk</a> in Safari or Chrome. Tap "Add to Home Screen" (iOS) or "Install app" (Android/Chrome) to install it as a native-feeling app, no app store required.</p>
+              </div>
+            </li>
+
+            <li class="step">
+              <span class="step__num" aria-hidden="true">2</span>
+              <div class="step__content">
+                <h3>Set your targets in Settings</h3>
+                <p>Enter your daily calorie goal, protein, carbohydrate, fat, and sugar limits. Macrolog stores them locally on your device.</p>
+              </div>
+            </li>
+
+            <li class="step">
+              <span class="step__num" aria-hidden="true">3</span>
+              <div class="step__content">
+                <h3>Log meals</h3>
+                <p>Type a food item and its macros, search your saved foods or recipes, or scan a barcode — the entry is added to your daily log instantly.</p>
+              </div>
+            </li>
+
+            <li class="step">
+              <span class="step__num" aria-hidden="true">4</span>
+              <div class="step__content">
+                <h3>Check the Today ring for progress</h3>
+                <p>The macro ring updates as you log. Tap any segment to see the breakdown. A warning indicator appears if you approach your sugar limit.</p>
+              </div>
+            </li>
+
+            <li class="step">
+              <span class="step__num" aria-hidden="true">5</span>
+              <div class="step__content">
+                <h3>Review Trends weekly</h3>
+                <p>Open the Trends tab to see your last 7 or 30 days of macros, calories, and body weight charted over time.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 5. OPEN APP CTA ── -->
+    <section id="open" aria-labelledby="open-heading">
+      <div class="wrap">
+        <div class="chapter-marker" aria-hidden="true">
+          <span class="chapter-marker__text">Open</span>
+          <span class="chapter-marker__rule"></span>
+        </div>
+
+        <h2 id="open-heading" class="t-display">
+          Ready to start?
+        </h2>
+
+        <p class="t-lead">
+          Macrolog is free to use. Open it now and log your first meal in under a minute.
+        </p>
+
+        <div class="cta-group">
+          <a class="btn-primary" href="https://macroslog.co.uk/" style="font-size:1.05rem; padding: 16px 36px;">
+            Open Macrolog &rarr;
+          </a>
+          <p class="cta-beta">
+            Trying new features early? Use the <a href="https://beta.macroslog.co.uk">beta build</a> instead.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Developer Features ── -->
+    <section id="developer" aria-labelledby="developer-heading">
+      <div class="wrap">
+        <div class="chapter-marker" aria-hidden="true">
+          <span class="chapter-marker__text">Developer Features</span>
+          <span class="chapter-marker__rule"></span>
+        </div>
+
+        <div class="features-header">
+          <h2 id="developer-heading" class="t-display-sm">
+            Self-host, sync, and extend.
+          </h2>
+          <p class="t-body">
+            Run your own lightweight Flask sync server to keep every entry on infrastructure you control, and plug in your own AI provider (Claude, Gemini, or OpenAI) for meal descriptions and summaries — your API key stays on-device. Both are optional and off by default.
+          </p>
+          <p class="t-body">
+            Full setup instructions and the sync server source live in the repo: <a href="https://github.com/Oliver-Johnson/macro-tracker" style="color:var(--sc-accent)">github.com/Oliver-Johnson/macro-tracker</a>.
+          </p>
+          <p class="t-body">
+            <a href="developer.html" style="color:var(--sc-accent);font-weight:500;text-decoration:none">Full developer &amp; AI guide &rarr;</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Footer ── -->
+  <footer role="contentinfo">
+    <div class="footer__links">
+      <a href="https://macroslog.co.uk/">macroslog.co.uk</a>
+      <span class="footer__sep">&middot;</span>
+      <a href="changelog.html">Changelog</a>
+      <span class="footer__sep">&middot;</span>
+      <a href="https://beta.macroslog.co.uk">Beta</a>
+    </div>
+    <span class="footer__copy">&copy; 2026 Macrolog</span>
+  </footer>
+
+  <script>
+    // Browsers without IntersectionObserver: everything counts as on screen at once, so nothing
+    // below stays hidden
+    if (!('IntersectionObserver' in window)) {
+      window.IntersectionObserver = function (callback) {
+        this.observe = function (el) { callback([{ isIntersecting: true, target: el }]); };
+        this.unobserve = function () {};
+      };
+    }
+
+    // ── Intersection Observer: wipe-reveal for What's New cards ──
+    (function () {
+      var cards = document.querySelectorAll('.wipe-card');
+      if (!cards.length) return;
+
+      // Watch the cards' column rather than the cards: Chromium treats an element
+      // clipped to nothing (the cards' starting clip-path) as never intersecting.
+      // The column grows with every release, so the reveal starts when its top edge is a little
+      // way up the screen, never when a share of it is on screen (a tall column never would be).
+      var column = cards[0].parentElement;
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            cards.forEach(function (card, i) {
+              setTimeout(function () { card.classList.add('is-revealed'); }, i * 120);
+            });
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0, rootMargin: '0px 0px -15% 0px' });
+
+      obs.observe(column);
+    })();
+
+    // ── Feature cards: stagger fade-up ──
+    (function () {
+      var cards = document.querySelectorAll('.feature-card');
+      if (!cards.length) return;
+
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            var idx = Array.from(cards).indexOf(entry.target);
+            setTimeout(function () {
+              entry.target.classList.add('is-visible');
+            }, idx * 80);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+      cards.forEach(function (card) { obs.observe(card); });
+    })();
+
+    // ── SIGNATURE MOVE: Macro ring fill on scroll entry ──
+    (function () {
+      var showcase = document.getElementById('ring-showcase');
+      if (!showcase) return;
+
+      var circum = 515.2;
+
+      // Target values (example, clearly labelled in caption)
+      var targets = {
+        protein: { g: 165, target: 180, color: 'var(--sc-protein)' },
+        carbs:   { g: 230, target: 250, color: 'var(--sc-carbs)' },
+        fat:     { g: 72,  target: 80,  color: 'var(--sc-fat)' },
+        kcal:    { val: 2211, target: 2400 }
+      };
+
+      var arcProtein = document.getElementById('arc-protein');
+      var arcCarbs   = document.getElementById('arc-carbs');
+      var arcFat     = document.getElementById('arc-fat');
+      var ringKcal   = document.getElementById('ring-kcal');
+
+      // Legend bars and values
+      var barProtein = document.getElementById('bar-protein');
+      var barCarbs   = document.getElementById('bar-carbs');
+      var barFat     = document.getElementById('bar-fat');
+      var barKcal    = document.getElementById('bar-kcal');
+      var valProtein = document.getElementById('val-protein');
+      var valCarbs   = document.getElementById('val-carbs');
+      var valFat     = document.getElementById('val-fat');
+      var valKcal    = document.getElementById('val-kcal');
+
+      function animateRing() {
+        // The arc dashoffset values at "0%" are the starting positions for each segment
+        // (calculated in the SVG comment above). We animate TO these from circumference (fully hidden).
+
+        // Protein: dashoffset starts at circum (hidden), animates to 0 (the positioning offset)
+        // Because we set stroke-dashoffset=0 to show the full segment at its start position,
+        // the trick is: the segment is "at" dashoffset = -(start_angle_in_units)
+        // But we already baked those into the SVG. So:
+        // To SHOW a segment: set dashoffset = [its positioning offset]
+        // To HIDE a segment: set dashoffset = circum (fully pushed off)
+
+        var proteinOffset = 0;          // protein starts at angle 0
+        var carbsOffset   = circum - (171.9 + 8);   // = 335.3
+        var fatOffset     = circum - (171.9 + 8 + 221.0 + 8); // = 114.3
+
+        // Start hidden
+        arcProtein.style.strokeDashoffset = circum;
+        arcCarbs.style.strokeDashoffset   = circum;
+        arcFat.style.strokeDashoffset     = circum;
+
+        // Remove transition briefly to snap to start state, then restore
+        arcProtein.style.transition = 'none';
+        arcCarbs.style.transition   = 'none';
+        arcFat.style.transition     = 'none';
+
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            arcProtein.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(0.22, 1, 0.36, 1)';
+            arcCarbs.style.transition   = 'stroke-dashoffset 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.15s';
+            arcFat.style.transition     = 'stroke-dashoffset 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.3s';
+
+            arcProtein.style.strokeDashoffset = proteinOffset;
+            arcCarbs.style.strokeDashoffset   = carbsOffset;
+            arcFat.style.strokeDashoffset     = fatOffset;
+          });
+        });
+
+        // Animate legend bars
+        setTimeout(function () {
+          barProtein.style.width = ((targets.protein.g / targets.protein.target) * 100).toFixed(1) + '%';
+          barCarbs.style.width   = ((targets.carbs.g   / targets.carbs.target)   * 100).toFixed(1) + '%';
+          barFat.style.width     = ((targets.fat.g     / targets.fat.target)     * 100).toFixed(1) + '%';
+          barKcal.style.width    = ((targets.kcal.val  / targets.kcal.target)    * 100).toFixed(1) + '%';
+        }, 200);
+
+        // Animate label values (count-up)
+        var duration = 1400;
+        var start = performance.now();
+
+        function tick(now) {
+          var elapsed = now - start;
+          var progress = Math.min(elapsed / duration, 1);
+          // ease-out cubic
+          var eased = 1 - Math.pow(1 - progress, 3);
+
+          ringKcal.textContent  = Math.round(targets.kcal.val * eased);
+          valProtein.textContent = Math.round(targets.protein.g * eased) + 'g';
+          valCarbs.textContent   = Math.round(targets.carbs.g   * eased) + 'g';
+          valFat.textContent     = Math.round(targets.fat.g     * eased) + 'g';
+          valKcal.textContent    = Math.round(targets.kcal.val  * eased) + ' kcal';
+
+          if (progress < 1) {
+            requestAnimationFrame(tick);
+          }
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      var triggered = false;
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting && !triggered) {
+            triggered = true;
+            animateRing();
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.3 });
+
+      obs.observe(showcase);
+    })();
+
+    // ── AI cards: stagger fade-up ──
+    (function () {
+      var cards = document.querySelectorAll('.ai-card');
+      if (!cards.length) return;
+
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            var idx = Array.from(cards).indexOf(entry.target);
+            setTimeout(function () {
+              entry.target.classList.add('is-visible');
+            }, idx * 100);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
+
+      cards.forEach(function (card) { obs.observe(card); });
+    })();
+
+    // ── Steps: sequential reveal ──
+    (function () {
+      var steps = document.querySelectorAll('.step');
+      if (!steps.length) return;
+
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            var idx = Array.from(steps).indexOf(entry.target);
+            setTimeout(function () {
+              entry.target.classList.add('is-visible');
+            }, idx * 100);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.1, rootMargin: '0px 0px -20px 0px' });
+
+      steps.forEach(function (step) { obs.observe(step); });
+    })();
+  </script>
+  <script>
+    function copyCode(btn) {
+      var code = btn.parentElement.querySelector('code');
+      navigator.clipboard.writeText(code.textContent.trim()).then(function () {
+        btn.textContent = 'Copied';
+        btn.classList.add('copied');
+        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1800);
+      });
+    }
+  </script>
+
+</body>
+</html>

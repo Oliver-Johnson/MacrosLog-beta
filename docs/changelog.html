@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Changelog — Macrolog</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent: #6c63ff;
+      --accent-light: #9c94ff;
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --radius: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f0f13;
+        --surface: #1a1a24;
+        --border: #2e2e3e;
+        --text: #e8e8f0;
+        --muted: #9090b0;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--accent); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .logo-text h1 { font-size: 16px; font-weight: 700; }
+    .logo-text p { font-size: 12px; color: var(--muted); }
+
+    .header-cta {
+      background: var(--accent); color: #fff;
+      padding: 8px 18px; border-radius: 20px;
+      font-size: 13px; font-weight: 600;
+    }
+    .header-cta:hover { opacity: 0.85; text-decoration: none; }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    .page-title {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .page-subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 40px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      margin-bottom: 28px;
+      color: var(--muted);
+    }
+    .back-link:hover { color: var(--accent); text-decoration: none; }
+
+    /* ── Release entry ── */
+    .release {
+      position: relative;
+      padding-left: 28px;
+      margin-bottom: 40px;
+    }
+    .release::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 10px;
+      bottom: -40px;
+      width: 2px;
+      background: var(--border);
+    }
+    .release:last-child::before { display: none; }
+
+    .release-dot {
+      position: absolute;
+      left: 0;
+      top: 6px;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--border);
+      border: 3px solid var(--bg);
+    }
+    .release-dot.latest {
+      background: var(--accent);
+    }
+
+    .release-header {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .release-version {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .release-date {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .release-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .release-body {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+
+    .change-group {
+      margin-bottom: 14px;
+    }
+    .change-group:last-child { margin-bottom: 0; }
+
+    .change-group-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    ul.changes {
+      list-style: none;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    ul.changes li {
+      font-size: 14px;
+      padding-left: 18px;
+      position: relative;
+      color: var(--text);
+    }
+    ul.changes li::before {
+      content: '·';
+      position: absolute;
+      left: 5px;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      padding: 32px 24px;
+      font-size: 13px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    footer a { color: var(--accent-light); }
+
+    @media (max-width: 480px) {
+      .container { padding: 32px 16px 64px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">&#9679;</div>
+      <div class="logo-text">
+        <h1>Macrolog</h1>
+        <p>Nutrition PWA</p>
+      </div>
+    </div>
+    <a class="header-cta" href="https://macroslog.co.uk/">Open App &rarr;</a>
+  </header>
+
+  <div class="container">
+
+    <a class="back-link" href="index.html">&larr; Documentation</a>
+
+    <h1 class="page-title">Changelog</h1>
+    <p class="page-subtitle">A history of every update to Macrolog.</p>
+
+    <!-- ── Beta: two-way sync follow-ups ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">Beta</span>
+        <span class="release-date">2 December 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Documentation on the beta</strong> — Settings → Documentation now opens the docs from the beta app instead of a not-found page, and What's New on the docs page now shows its cards on small phones</li>
+            <li><strong>Water after a dropped connection</strong> — if the connection drops just after a sync reached the server, the next sync no longer adds that water a second time</li>
+            <li><strong>Syncing with the cursor in a box</strong> — a computer left on Log Food (where the search box has the cursor) now syncs as usual; it only waits while you are actually typing</li>
+            <li><strong>Damaged data on the server</strong> — a broken record in the server's file (from a hand edit or a script) now stops the sync with a message naming it, instead of being copied to your device and stopping the app from opening</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improved</div>
+          <ul class="changes">
+            <li><strong>New sync address</strong> — giving the same server a new address (or adding a slash at the end) keeps syncing as before. Pointing the app at a server that holds another log asks before merging the two</li>
+            <li><strong>When sync fails</strong> — the Sync button on Today says Sync failed, Settings says since when and why (using the server's own message), and if it keeps failing you get one reminder each time you open the app</li>
+            <li><strong>Edits on two devices</strong> — when the same entry was changed on two devices, the sync message says which version was kept</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Changed</div>
+          <ul class="changes">
+            <li><strong>Sync server needs a key</strong> — the self-hosted sync server now refuses to start without an API key, so nobody else who can reach it can read or change your log. If you run one, make a key with <code>python server.py --new-key</code>, start the server with <code>SYNC_API_KEY</code> set to it, and enter the same key under Settings → Sync Server on every device. Running it with <code>--no-auth</code> still works, but only for the app on that same computer</li>
+            <li><strong>Sync server, other protections</strong> — only Macrolog's own sites and localhost can call the server from a browser, uploads must be sent as JSON, and the server's files and backups can only be read by you. The same protections the live site's server got</li>
+            <li><strong>Missing sync key</strong> — a device with no key saved now says the server needs one and where to enter it, instead of saying the key is wrong</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Beta: two-way sync never deletes by accident ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">Beta</span>
+        <span class="release-date">2 December 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Two-way sync and an older server copy</strong> — if your sync server's data is restored from an older backup, or a script saves an old copy over it, your devices no longer delete what you logged since. They notice the older copy, put their newer records back on the server and tell you</li>
+            <li><strong>Two-way sync and a lost server file</strong> — if the server's data file is lost and a new or freshly cleared device syncs first, your other devices no longer delete their log. They upload it again</li>
+            <li><strong>Importing a backup on a synced device</strong> — the backup's meals and settings are added; nothing newer is deleted from the server or your other devices</li>
+            <li><strong>Duplicated meals</strong> — meals without an id (from a hand-made or older file) are no longer doubled on the first two-way sync with a server that holds a one-way copy of them</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improved</div>
+          <ul class="changes">
+            <li><strong>Deleting with two-way sync</strong> — something is only removed from your other devices when you delete it with a delete button. Records that go missing on a device any other way (damaged storage, a failed save, an import) or on the server are put back from the other copy instead</li>
+            <li><strong>Sync paused</strong> — when deletion markers that no delete button made (for example written by a script), or a very large number of deletions at once, would remove records from a device, the sync now lists them by kind (food entries, weights and so on) and offers <em>Keep this device's data and upload it</em>, <em>Delete them</em> or <em>Decide later</em>. The Sync button on Today says Sync paused until you choose</li>
+            <li><strong>Sync server backups</strong> — the server keeps a copy of your data before every change (the last 10, plus one a day for two weeks), and its README explains how to restore one</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Beta: two-way sync ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">Beta</span>
+        <span class="release-date">6 October 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New</div>
+          <ul class="changes">
+            <li><strong>Desktop layout</strong> — on screens 1024px and wider the nav moves to a sidebar and Today splits into two columns; Trends and Macro History charts get more room, and sheets open as centred dialogs. Tablets get the phone layout, centred</li>
+            <li><strong>Desktop Log Food, Settings and Fasting</strong> — on a computer Log Food opens on Search with your frequent foods beside the results, and its other tabs split into two columns. Settings and Fasting use two columns too. Tablets still open Log Food on Scan</li>
+            <li><strong>Recipes</strong> — pressing Enter adds the ingredient, on the weight step and the manual form</li>
+            <li><strong>Trends</strong> — 6-month and 1-year ranges with one bar per week, a 7-day average calorie line, and average macros and days logged in the summary</li>
+            <li><strong>Two-way sync</strong> — every device pointed at your sync server shares one log. Changes merge entry by entry, sync a few seconds after each change, and a sync that would delete a large part of your log asks first</li>
+            <li><strong>Sync server</strong> — new <code>/sync/state</code> endpoint with revision checks, atomic writes and tests</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Gradient style</strong> — the bottom nav no longer slips below the screen in a phone browser tab, and scrolling Today is lighter because the cards no longer blur what is behind them</li>
+            <li><strong>Retro style, Light theme</strong> — food names, meal names and “remaining” were dark text on black cards and could not be read; the cards are now cream like the rest of the page</li>
+            <li><strong>Easier to read in every style</strong> — button labels, grey captions and the active nav label now have enough contrast in Bold, Zen, Soft, Editorial, Retro and Gradient, in both themes. Colours moved only as far as needed to keep each style’s look</li>
+            <li><strong>Bold style on a 320px phone</strong> — the three macro tiles fit the screen instead of making Today scroll sideways</li>
+            <li><strong>No more Google Fonts</strong> — Bold, Zen and Gradient now ship their fonts with the app, so nothing is sent to Google, the first screen no longer waits for a font server, and a style you have used online keeps its font offline. The default style and Soft, Editorial and Retro use no web font</li>
+            <li><strong>Recipe drafts</strong> — a draft you reopen now saves itself as you edit it, and keeps its empty-pan and full-pan weights. Save Recipe is always on the sheet and says what is missing; Save as Draft is offered for new recipes and drafts only, so a finished recipe can no longer be turned back into a draft</li>
+            <li><strong>Deleting a draft</strong> — the bin asks first when the draft has ingredients, and with the app open in two tabs it can no longer delete a finished recipe by mistake</li>
+            <li><strong>Recipes without a cooked weight</strong> — can’t be logged until the weight is added, so they never add an entry with blank calories. Saving one recipe no longer throws away a new recipe you had started</li>
+            <li><strong>Enter on a manual ingredient</strong> — moves to the next empty box instead of adding the ingredient at 0 kcal; it adds once the name and calories are filled</li>
+            <li><strong>Barcode from a photo</strong> — when a photo shows a QR code or a shipping code as well, the product barcode is used. A photo with no readable barcode gives up after about 4 seconds instead of holding up the page</li>
+            <li><strong>Typed barcodes</strong> — a number typed with spaces, as printed on the pack, is looked up as a barcode, and one with a wrong digit says so</li>
+            <li><strong>Pasting text</strong> — pasting into Search or the nutrition text box works again when the text was copied from Excel, Word or a web page</li>
+            <li><strong>Trends</strong> — today is left out of the 7-day average and the last weekly bar until it is over, so the chart no longer dips every morning. Weeks with few days logged are drawn paler, and 1Y covers a full 365 days</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-08.1 (Wearable sync note removed) ── -->
+    <div class="release">
+      <div class="release-dot latest"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-08.1</span>
+        <span class="release-date">8 October 2026</span>
+        <span class="release-badge">Latest</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Removed</div>
+          <ul class="changes">
+            <li><strong>Wearable sync</strong> — the Exercise card no longer says syncing with Garmin and Apple Health is coming soon. Macrolog runs in your browser, and Apple Health and Health Connect only share data with apps installed from an app store, so it isn't planned. Logging exercise by hand works as before</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-07.4 (Barcode from a photo) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-07.4</span>
+        <span class="release-date">7 October 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New</div>
+          <ul class="changes">
+            <li><strong>Barcode from Image</strong> — on the Scan tab, and in a recipe's Scan ingredient dialog, pick a photo or screenshot and Macrolog reads the barcode from it, then looks the product up as if you had scanned it. Handles sideways, upside-down and tilted barcodes, and small barcodes in full-size phone photos</li>
+            <li><strong>Drop or paste a barcode image</strong> — on a computer, drag a photo onto the Log Food page or paste a screenshot (Ctrl/Cmd+V) to read its barcode, from any Log Food tab</li>
+            <li><strong>Type a barcode into Search</strong> — the 8 to 14 digit number printed under a barcode now finds that product directly, shown first with a Barcode tag</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improved</div>
+          <ul class="changes">
+            <li><strong>No camera</strong> — on a device without a camera the Scan tab no longer shows an empty viewfinder and a permissions error. It says no camera was found and points to Barcode from Image</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-07.2 (Desktop layout) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-07.2</span>
+        <span class="release-date">7 October 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New</div>
+          <ul class="changes">
+            <li><strong>Desktop layout</strong> — on screens 1024px and wider the nav moves to a sidebar and Today splits into two columns, with the rings, meals and food log on the left and water, exercise, notes, averages and weight on the right. Trends and Macro History charts get more room, and sheets open as centred dialogs. Tablets get the phone layout, centred. Phones are unchanged</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-07.1 (Targets wizard at launch) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-07.1</span>
+        <span class="release-date">7 October 2026</span>
+        <span class="release-badge">Latest</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Targets wizard</strong> — when it is offered as the app opens (for someone who finished or skipped the tour earlier the same day without setting targets), it now opens instead of stopping the rest of the app from loading</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-06.3 (Targets wizard for new users) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-06.3</span>
+        <span class="release-date">6 October 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Targets wizard</strong> — new users are offered it once, after the tour or after skipping it. It never opened before, because default targets were saved on launch before the app checked for them, so new users started on 2,500 kcal</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-06.2 (Chart labels, tour, History button, small fixes) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-06.2</span>
+        <span class="release-date">6 October 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Chart dates</strong> — the dates under the Trends and Macro History charts were cut off and now show in full</li>
+            <li><strong>Trends axis labels</strong> — the kg and kcal labels no longer overlap the top axis values, and the first and last bars no longer cover the axis numbers</li>
+            <li><strong>First-run tour</strong> — steps whose target isn't on screen now show the tip in the middle instead of pointing at the top corner</li>
+            <li><strong>Ko-fi card</strong> — on tablets and larger screens it sits above the bottom navigation instead of behind it</li>
+            <li><strong>History calendar</strong> — the "Jump to Today" button was hidden behind the bottom navigation, so tapping it opened Settings instead</li>
+            <li><strong>Additional Nutrients</strong> — the section in Manual and Quick Add now collapses when you tap its heading; it stays open by default</li>
+            <li><strong>Food names</strong> — names in the macro breakdown popup are now shown as plain text, so a product name containing HTML can't change the page</li>
+            <li><strong>Docs What's New</strong> — the update cards now appear in Chrome; they stayed hidden because the reveal never triggered</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-10-06.1 (Custom foods seeding fix) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-10-06.1</span>
+        <span class="release-date">6 October 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Custom foods</strong> — new installs no longer start with a set of pre-filled custom foods, and foods you delete from your list no longer reappear the next time the app opens</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-09-02.2 (Scan modal fix) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-09-02.2</span>
+        <span class="release-date">7 September 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Scan result Log button</strong> — the barcode scan result popup now clears the bottom nav bar, so the Log button is always fully visible and tappable</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Docs feature guides ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">Docs</span>
+        <span class="release-date">7 September 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Docs</div>
+          <ul class="changes">
+            <li><strong>Feature guides</strong> — new pages for recipes, installing, appearance, trends, the barcode scanner, nutrition label scanning and custom foods</li>
+            <li><strong>Developer &amp; AI guide</strong> — sync server setup, remote access options and AI features in one place</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-09-03.8 (beta) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-09-03.8 (beta)</span>
+        <span class="release-date">3 September 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New</div>
+          <ul class="changes">
+            <li><strong>Recipe drafts</strong> — save a recipe as a draft before it's finished, and delete drafts you no longer need</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Fixed</div>
+          <ul class="changes">
+            <li><strong>Status bar colour</strong> — follows the selected style and is never purple</li>
+            <li><strong>Bold nav</strong> — the floating nav hides behind open popups, the setup wizard and the on-screen keyboard</li>
+            <li><strong>Gradient style</strong> — glass styling now covers every page, with a stronger gradient in light mode</li>
+            <li><strong>Water buttons</strong> — use the selected style's colours</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-09-02.1 (Docs redesign) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-09-02.1</span>
+        <span class="release-date">2 September 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Docs</div>
+          <ul class="changes">
+            <li><strong>Docs redesign</strong> — premium scroll-driven landing page with chapter layout, macro ring animation, and dedicated AI Features section</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-09-02.1 (Beta — 7 UI Themes) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-09-02.1 (beta)</span>
+        <span class="release-date">2 September 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New</div>
+          <ul class="changes">
+            <li><strong>Beta channel</strong> — separate beta PWA at <a href="https://beta.macroslog.co.uk">beta.macroslog.co.uk</a> with all 7 UI themes</li>
+            <li><strong>7 visual styles</strong> — Current (default), Bold (neon-green, giant kcal, floating pill nav), Gradient (purple-to-teal glassmorphism), Zen (minimal, ring hidden, lightweight number), Soft (warm cream/terracotta, pill-everything), Editorial (clinical blue, sharp 4px corners), Retro (terminal green-on-black / amber-on-cream)</li>
+            <li>Style selector in Settings → Appearance; persists in localStorage; orthogonal to dark/light/auto colour mode</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08-31.1 (Configurable Sugar Limit) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08-31.1</span>
+        <span class="release-date">31 August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Improvements</div>
+          <ul class="changes">
+            <li><strong>Configurable sugar limit</strong> — new <em>Sugar limit (g/day)</em> field in Settings; warning threshold is automatically set to 75% of the configured limit; default remains 60g</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08-29 (AI Features) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08-29</span>
+        <span class="release-date">29 August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New features</div>
+          <ul class="changes">
+            <li><strong>✨ Describe tab</strong> in Log Food — type a meal description and get AI-estimated macros (name, weight, kcal, protein, carbs, fat, fibre) with a confidence badge and assumptions note; review and edit before adding to log</li>
+            <li><strong>AI Daily Summary</strong> card on the Today page — button-triggered personalised review with wins, improvements, and tomorrow's focus; result cached per day to avoid re-billing</li>
+            <li><strong>AI Weekly Review</strong> on the Trends page — analyses the full week's logs and returns patterns, recommendations, and a next-week focus</li>
+            <li>AI settings card in Settings → Developer Mode: enable toggle, provider select (Claude / Gemini / OpenAI), API key field, optional model override; key stored on-device only</li>
+            <li>Sync server moved to <code>sync-server/</code> in the repository with a README</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08-29 (Secure Sync API) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08-29</span>
+        <span class="release-date">29 August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New features</div>
+          <ul class="changes">
+            <li>Bearer-token authentication for the self-hosted sync server — set <code>SYNC_API_KEY</code> on the server and requests without a matching token are rejected with <code>401</code></li>
+            <li>API key field in Settings → Sync Server; the key is sent as an <code>Authorization: Bearer</code> header on every sync request</li>
+            <li>New <a href="index.html#sync-api">Sync API</a> documentation section — endpoints, request/response format, auth and 2-command reference-server setup</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improvements</div>
+          <ul class="changes">
+            <li>Sync failures caused by a wrong API key now show a clear <em>“Sync failed — wrong API key”</em> message</li>
+            <li>Reference sync server hardened — request bodies over 5&nbsp;MB rejected and POST payloads validated as JSON with expected keys</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08-29 ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08-29</span>
+        <span class="release-date">29 August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New features</div>
+          <ul class="changes">
+            <li>Dark / Light / Auto theme toggle in Settings → Appearance</li>
+            <li>TDEE wizard — biological sex selector (male/female) for accurate BMR calculation</li>
+            <li>TDEE wizard — new diet style step: Standard, High Protein, Carb Heavy, Low Carb, Keto with live macro preview</li>
+            <li>Onboarding tour now navigates to the relevant page for each step (Today, Log Food, Recipes, Trends, Fasting)</li>
+            <li>Tour — three new Log Food steps: search, barcode scanner (explains auto-save to Saved Foods), Saved Foods list</li>
+            <li>Tour — final step prompts PWA install (native button on Android/Chrome, Share instructions on iOS, unsupported-browser message otherwise)</li>
+            <li>Settings — "Take the tour again" button</li>
+            <li>Changelog page at <a href="changelog.html">macroslog.co.uk/docs/changelog.html</a></li>
+            <li>Docs — "What's New" section and "Supported Browsers" table with install support matrix</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Bug fixes</div>
+          <ul class="changes">
+            <li>Fixed startup crash (TDZ) silently breaking the Trends chart and corrupting data exports for all users</li>
+            <li>Fixed Ko-fi X button not dismissing on mobile</li>
+            <li>Fixed data export generating <code>dailyTargets: null</code>; import now validates all fields before writing</li>
+            <li>Tour retake no longer injects demo data over existing user data</li>
+            <li>Tour finish no longer deletes real food/weight/water logs when no demo data was injected</li>
+            <li>Tour data backed up and auto-restored on startup if an abandoned tour session is detected</li>
+            <li>Removed personal historical macro targets that were being injected into every new user's history</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improvements</div>
+          <ul class="changes">
+            <li>Default macro targets changed to standard reference values (2500 kcal for male audience)</li>
+            <li>Ko-fi support card is session-only — reappears each time the app is opened</li>
+            <li>Settings reordered: Docs &amp; FAQ → Take Tour → Appearance → Data → Support Me → Developer Mode</li>
+            <li>"Admin Mode" renamed to "Developer Mode"</li>
+            <li>PWA install prompt is browser/platform-aware — recommends Chrome/Opera/Samsung on mobile, Chrome/Edge on desktop</li>
+            <li>README updated to point to macroslog.co.uk; self-hosting instructions removed</li>
+            <li>GitHub Actions CI workflow added</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08-28 ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08-28</span>
+        <span class="release-date">28 August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New features</div>
+          <ul class="changes">
+            <li>Custom domain <strong>macroslog.co.uk</strong> — proper PWA with standalone install, no browser chrome</li>
+            <li>First-run onboarding tour with step-by-step spotlight and live demo data (cleared when you start for real)</li>
+            <li>Settings page — toggle individual nav tabs and Today page sections on or off</li>
+            <li>Custom calendar date picker on the History screen with dot indicators for logged days</li>
+            <li>Ko-fi support integration — inline card on Today page, overlay on desktop, and in docs</li>
+            <li>Documentation page at <a href="https://macroslog.co.uk/docs/">macroslog.co.uk/docs</a></li>
+            <li>GPL v3 open-source licence added</li>
+            <li>Community health files: CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, issue templates</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improvements</div>
+          <ul class="changes">
+            <li>Data export now covers all 14 localStorage keys (previously 7 were missing)</li>
+            <li>Import function comprehensively restores all app state from an export file</li>
+            <li>Calorie breakdown panel background fixed (was transparent)</li>
+            <li>Trends tooltip no longer clips off-screen edges</li>
+            <li>Service worker version check rewritten — now reliably detects minor-version updates</li>
+            <li>Admin mode defaults to off; toggle moved to bottom of settings</li>
+            <li>Camera and flip button now equal-width on the barcode scanner</li>
+            <li>Trends and History charts now show a friendly "no data" message when the period is empty</li>
+            <li>TDEE wizard now has a close button so you can exit without completing it</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Bug fixes</div>
+          <ul class="changes">
+            <li>PWA 404 on custom domain resolved (manifest start_url updated from /macro-tracker/ to /)</li>
+            <li>Importing a backup no longer restores Admin Mode if it was enabled in the export</li>
+            <li>Weight entry now shows a visible confirmation state on the dashboard</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08-21 ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08-21</span>
+        <span class="release-date">August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">New features</div>
+          <ul class="changes">
+            <li>Macro History screen with bar chart — view up to 90 days of macro breakdowns</li>
+            <li>Intermittent fasting tracker with countdown timer and log</li>
+            <li>Exercise log on the Today page</li>
+            <li>Water tracker with customisable daily target</li>
+            <li>7-day rolling average summary on the Today page</li>
+            <li>Body weight chart on the Today page</li>
+            <li>Diary notes section</li>
+            <li>Per-day calorie targets (override global targets for specific dates)</li>
+          </ul>
+        </div>
+        <div class="change-group">
+          <div class="change-group-label">Improvements</div>
+          <ul class="changes">
+            <li>Trends page redesigned with combined calorie bar + weight line chart</li>
+            <li>Ingredient-level barcode scanner for the Recipe Builder</li>
+            <li>Quick-add meal section for frequently logged items</li>
+            <li>Streak counter tracks consecutive days of logging</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── v2026-08 (early) ── -->
+    <div class="release">
+      <div class="release-dot"></div>
+      <div class="release-header">
+        <span class="release-version">v2026-08 (early)</span>
+        <span class="release-date">August 2026</span>
+      </div>
+      <div class="release-body">
+        <div class="change-group">
+          <div class="change-group-label">Foundation</div>
+          <ul class="changes">
+            <li>Initial release as a Progressive Web App (PWA)</li>
+            <li>Food logging with barcode scanning (Open Food Facts database)</li>
+            <li>Manual food entry with full macro breakdown</li>
+            <li>Recipe builder — combine ingredients and save as a meal</li>
+            <li>TDEE wizard — calculate your targets from height, weight, age, and activity level</li>
+            <li>Trends page — calorie and weight charts over 2 weeks, 1 month, or 3 months</li>
+            <li>Offline-first with service worker caching</li>
+            <li>Data export and import (JSON)</li>
+            <li>All data stored locally — no account, no server, no tracking</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <p>
+      <a href="index.html">Documentation</a>
+      &nbsp;&middot;&nbsp;
+      <a href="https://macroslog.co.uk/">Open App</a>
+      &nbsp;&middot;&nbsp;
+      <a href="https://github.com/oliver-johnson/macro-tracker">GitHub</a>
+    </p>
+    <p style="margin-top:4px;">Macrolog is free software licensed under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public License v3</a>. Copyright &copy; 2026 Oliver Johnson.</p>
+  </footer>
+
+</body>
+</html>
